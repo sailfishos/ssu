@@ -40,42 +40,6 @@ void SsuUrlResolver::ack() const
     out.writeTo(std::cout);
 }
 
-bool SsuUrlResolver::writeZyppCredentialsIfNeeded(const QString &credentialsScope)
-{
-    QString filePath = Sandbox::map("/etc/zypp/credentials.d/" + credentialsScope);
-    QFileInfo credentialsFileInfo(filePath);
-
-    /// @TODO: add scope to lastCredentialsUpdate() to allow scope specific update
-    ///        tracking
-    if (credentialsFileInfo.exists()
-            && credentialsFileInfo.lastModified() > ssu.lastCredentialsUpdate()
-            && credentialsScope != "store") {
-        // zypp credentials up to date
-        return true;
-    }
-
-    QFile credentialsFile(filePath);
-    QPair<QString, QString> credentials = ssu.credentials(credentialsScope);
-
-    if (credentials.first.isEmpty() || credentials.second.isEmpty()) {
-        SsuLog::print(LOG_WARNING, "Returned credentials are empty, skip writing");
-        return false;
-    }
-
-    if (!credentialsFile.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
-        SsuLog::print(LOG_WARNING, "Unable to open credentials file for writing");
-        return false;
-    }
-
-    QTextStream out(&credentialsFile);
-    out << "[" << ssu.credentialsUrl(credentialsScope) << "]\n";
-    out << "username=" << credentials.first << "\n";
-    out << "password=" << credentials.second << "\n";
-    out.flush();
-    credentialsFile.close();
-    return true;
-}
-
 void SsuUrlResolver::run()
 {
     while (true) {
@@ -155,6 +119,9 @@ void SsuUrlResolver::resolve(PluginFrame &in)
     QString resolvedUrl = ssu.repoUrl(repo, isRnd, repoParameters);
 
     QString credentialsScope = ssu.credentialsScope(repo, isRnd);
+
+    PluginFrame out("RESOLVEDURL");
+
     // only do credentials magic on secure connections
     if (resolvedUrl.startsWith("https://") && !credentialsScope.isEmpty() &&
             (ssu.isRegistered() || credentialsScope == "store")) {
@@ -172,7 +139,18 @@ void SsuUrlResolver::resolve(PluginFrame &in)
                 error (ssu.lastError());
         }
         headerList.append(QString("credentials=%1").arg(credentialsScope));
-        writeZyppCredentialsIfNeeded(credentialsScope);
+    
+        QPair<QString, QString> credentials = ssu.credentials(credentialsScope);
+        if (credentials.first.isEmpty() || credentials.second.isEmpty()) {
+            SsuLog::print(LOG_WARNING, "Returned credentials are empty, skip writing");
+        } else {
+            QString basicHeader("Basic ");
+            basicHeader.append(
+                (credentials.first + ":" + credentials.second).toUtf8().toBase64()
+            );
+            out.addHeader("Authorization", basicHeader.toStdString());
+        }
+
     } else {
         SsuLog::print(LOG_DEBUG, QString("Skipping credential for %1 with scope %2").arg(repo).arg(credentialsScope));
     }
@@ -197,7 +175,6 @@ void SsuUrlResolver::resolve(PluginFrame &in)
     } else if (resolvedUrl.indexOf(QRegExp("[a-z]*://", Qt::CaseInsensitive)) != 0) {
         error("URL for repository is invalid.");
     } else {
-        PluginFrame out("RESOLVEDURL");
         out.setBody(resolvedUrl.toStdString());
         out.writeTo(std::cout);
     }

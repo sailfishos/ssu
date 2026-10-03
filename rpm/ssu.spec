@@ -96,7 +96,6 @@ fi
 
 %install
 cd build && make INSTALL_ROOT=%{buildroot} install
-mkdir -p %{buildroot}/%{_sysconfdir}/zypp/credentials.d
 mkdir -p %{buildroot}/%{_datarootdir}/%{name}/board-mappings.d
 mkdir -p %{buildroot}/%{_datarootdir}/%{name}/features.d
 mkdir -p %{buildroot}/%{_datarootdir}/%{name}/repos.d
@@ -151,7 +150,6 @@ fi
 %{_bindir}/ssu
 %{_libdir}/libssu.so.*
 %{_libdir}/ssu/libsandboxhook.so
-%dir %{_sysconfdir}/zypp/credentials.d
 # ssu itself does not use the package-update triggers, but provides
 # them for the vendor data packages to use
 %{_oneshotdir}/*
