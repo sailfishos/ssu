@@ -116,7 +116,14 @@ if [ "$1" == 0 ]; then
   getent group ssu >/dev/null && groupdel ssu
 fi
 
-%post -p /sbin/ldconfig
+%post
+/sbin/ldconfig
+if [ $1 -gt 1 ]; then
+  for f in "/etc/zypp/credentials.d/jolla" "/etc/zypp/credentials.d/store"; do
+    [ -e "$f" ] && rm "$f" ||:
+  done
+fi
+
 
 %transfiletriggerin -- %{_datarootdir}/%{name}
 # Touch all modified repo config files so they will be newer than the cache
