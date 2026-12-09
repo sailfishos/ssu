@@ -96,7 +96,6 @@ fi
 
 %install
 cd build && make INSTALL_ROOT=%{buildroot} install
-mkdir -p %{buildroot}/%{_sysconfdir}/zypp/credentials.d
 mkdir -p %{buildroot}/%{_datarootdir}/%{name}/board-mappings.d
 mkdir -p %{buildroot}/%{_datarootdir}/%{name}/features.d
 mkdir -p %{buildroot}/%{_datarootdir}/%{name}/repos.d
@@ -117,7 +116,14 @@ if [ "$1" == 0 ]; then
   getent group ssu >/dev/null && groupdel ssu
 fi
 
-%post -p /sbin/ldconfig
+%post
+/sbin/ldconfig
+if [ $1 -gt 1 ]; then
+  for f in "/etc/zypp/credentials.d/jolla" "/etc/zypp/credentials.d/store"; do
+    [ -e "$f" ] && rm "$f" ||:
+  done
+fi
+
 
 %transfiletriggerin -- %{_datarootdir}/%{name}
 # Touch all modified repo config files so they will be newer than the cache
@@ -151,7 +157,6 @@ fi
 %{_bindir}/ssu
 %{_libdir}/libssu.so.*
 %{_libdir}/ssu/libsandboxhook.so
-%dir %{_sysconfdir}/zypp/credentials.d
 # ssu itself does not use the package-update triggers, but provides
 # them for the vendor data packages to use
 %{_oneshotdir}/*
